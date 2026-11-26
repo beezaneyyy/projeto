@@ -16,7 +16,7 @@ nutrisnap/
 │   ├── app/              # main.py, analise.py, classificador.py
 │   ├── app/dados/alimentos.json   # TABELA ÚNICA de alimentos (IA + seed do banco)
 │   └── tests/
-├── apps/mobile/          # app Expo (SDK 57) — ainda com dados locais simulados
+├── apps/mobile/          # app Expo (SDK 57), consome a API
 ├── scripts/              # scripts Node usados pelos `npm run` da raiz
 ├── demo/fotos/           # fotos de exemplo (licenças em CREDITOS.md)
 ├── docker-compose.yml    # PostgreSQL 16 (porta 5432 ou NUTRISNAP_DB_PORT)
@@ -36,6 +36,7 @@ Todos rodam a partir da raiz do repositório.
 | `npm run setup:ia` | Cria `apps/ia/.venv` e instala torch (CPU) + `requirements-dev.txt` |
 | `npm run db:up` | `docker compose up -d --wait` (PostgreSQL) |
 | `npm run db:setup` | `prisma migrate deploy` + seed (idempotente) |
+| `npm run dev` | Sobe IA + API num terminal (saída com prefixo `[ia]`/`[api]`), espera `/health` ficar `ok` (até 5 min), mostra os IPs da rede e abre o Expo. `Ctrl + C` encerra tudo (`scripts/dev.mjs`) |
 | `npm run dev:ia` | Sobe a IA em `127.0.0.1:8000` com `apps/ia/.env` |
 | `npm run dev:api` | Sobe a API em modo watch (`tsx watch`), lendo `apps/api/.env` |
 | `npm run dev:mobile` | `expo start` no app |
@@ -43,6 +44,7 @@ Todos rodam a partir da raiz do repositório.
 | `npm run demo:fotos` | Baixa as fotos de exemplo do Wikimedia Commons para `demo/fotos/` |
 | `npm run build` | Compila os workspaces (core e API → `dist/`) |
 | `npm run typecheck` | `tsc --noEmit` em todos os workspaces (ver observação do mobile abaixo) |
+| `npm test` | Testes de todos os workspaces Node (core + API; não inclui o Python) |
 | `npm run core:test` | Testes do domínio (141) |
 | `npm run test:api` | Testes da API (unitários sempre; integração só com `TEST_DATABASE_URL`) |
 | `npm run test:ia` | Testes do serviço Python (14, com classificador falso — não baixa modelo) |
@@ -114,10 +116,15 @@ Sem `TEST_DATABASE_URL`, os testes de integração aparecem como **skipped** (n�
 
 ## App mobile
 
-- Expo SDK 57, Expo Router. Roda no **Expo Go**; não há pasta `android/` nem build nativo (`gradlew`/APK não se aplicam).
-- Monorepo: o Metro resolve `@nutrisnap/core` a partir de `packages/core/dist` (compilado no `postinstall`). Verificado com `npx expo export --platform android`.
+- Expo SDK 57, Expo Router, TanStack Query, zustand. Roda no **Expo Go**; não há pasta `android/` nem build nativo (`gradlew`/APK não se aplicam).
+- Monorepo: o Metro resolve `@nutrisnap/core` a partir de `packages/core/dist` (compilado no `postinstall`). Verificado com `npx expo export --platform android`. Mudou algo no core? `npm run core:build` (ou `npm run core:dev` em watch) antes de recarregar o app.
 - `npm run typecheck` acusa `Cannot find module ... '@/global.css'` no mobile **até o Expo rodar uma vez** (ele gera `apps/mobile/expo-env.d.ts`, que é ignorado pelo git). Rode `npm run dev:mobile` uma vez e o erro some.
-- ⚠️ **Ainda não implementado:** o app não chama a API. `src/lib/mock-analysis.ts` sorteia o resultado da foto e os stores (`src/store/`) guardam tudo localmente. Para integrar: cliente HTTP com a URL da API configurável (`10.0.2.2` no emulador, IP da máquina no celular), telas de cadastro/login usando `POST /cadastro` e `POST /login`, token no `expo-secure-store`, envio da foto em `multipart/form-data` para `POST /scan-prato`, e troca dos stores locais por chamadas a `/diario`, `/dieta/resumo`, `/treino-dia` etc.
+- **Integração com a API** (camadas em [01-arquitetura.md](01-arquitetura.md#appsmobile-app-expo--react-native)): para uma rota nova, adicione a função em `src/services/api/endpoints.ts` com o schema de resposta do core e, se for leitura, um hook em `src/services/api/queries.ts`. Mensagens de erro por código ficam em `src/services/api/errors.ts`.
+- **URL da API:** automática (IP do Metro, porta 3333). Para forçar, crie `apps/mobile/.env` com `EXPO_PUBLIC_API_URL=http://IP:3333` e reinicie o Expo. O valor usado aparece no log como `[Nutrix] API: ...`.
+- **Versão web:** `npm run web --workspace @nutrisnap/mobile`. Usa `sessionStorage` no lugar do SecureStore e a API no mesmo host da página (CORS liberado na API).
+- O cliente HTTP (`src/services/api/client.ts`) loga cada requisição (`[API] request/response`) no console. Útil para depurar; remova ou condicione a `__DEV__` antes de publicar.
+- **Sem tela ainda** (rotas prontas na API): progresso (`/progresso`), histórico de treinos (`/treinos/historico`), ajuste de item do plano alimentar (`PUT /plano-alimentar/itens/:itemId`), timer de descanso.
+- `apps/mobile/README.md` é o README padrão do `create-expo-app`; vale o deste arquivo.
 
 ## Windows
 

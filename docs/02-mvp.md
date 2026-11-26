@@ -10,28 +10,28 @@ Se isso levar mais de 15 segundos e 3 toques, nada mais importa — o usuário a
 
 ## Escopo do MVP
 
-| # | Entrega | Observação |
-|---|---|---|
-| 1 | Cadastro e login | Auth própria da API: e-mail + senha (`/cadastro`, `/login`). Apple/Google ficam para depois |
-| 2 | Onboarding (6 passos) | Salva progresso a cada passo; retomável |
-| 3 | TMB, TDEE, meta calórica, macros | Já implementado e testado em `packages/core` |
-| 4 | Home | Anel de calorias, macros, próximo treino, últimas refeições |
-| 5 | Foto → análise por IA | Câmera + galeria → `POST /scan-prato` → serviço Python (modelo próprio). Foto não é armazenada |
-| 6 | Correção e confirmação | Chips P/M/G, edição de gramas, remover/adicionar item |
-| 7 | Diário alimentar | Por refeição, com totais e restante |
-| 8 | Busca manual de alimento | Fallback obrigatório para quando a IA erra ou não há foto |
-| 9 | Plano alimentar | 7 dias, trocar refeição, regenerar. Gerado por regras do core (sem IA) |
-| 10 | Plano de treino | Divisão por nível/frequência/equipamento. Gerado por regras do core; `GET /treino-dia` |
-| 11 | Execução de treino | Marcar série, registrar carga e reps, timer de descanso |
-| 12 | Progresso | Peso (com média móvel de 7 dias), calorias, aderência |
-| 13 | Perfil e configurações | Editar dados, recalcular metas, excluir conta (LGPD) |
+| # | Entrega | Observação | Status |
+|---|---|---|---|
+| 1 | Cadastro e login | Auth própria da API: e-mail + senha (`/cadastro`, `/login`). Apple/Google ficam para depois | ✅ API + app |
+| 2 | Onboarding (6 passos) | Salva progresso a cada passo; retomável | ✅ API + app (rascunho no aparelho) |
+| 3 | TMB, TDEE, meta calórica, macros | Já implementado e testado em `packages/core` | ✅ API + app |
+| 4 | Home | Anel de calorias, macros, próximo treino, últimas refeições | ✅ app |
+| 5 | Foto → análise por IA | Câmera + galeria → `POST /scan-prato` → serviço Python (modelo próprio). Foto não é armazenada | ✅ API + app |
+| 6 | Correção e confirmação | Chips P/M/G, edição de gramas, remover/adicionar item | ✅ app |
+| 7 | Diário alimentar | Por refeição, com totais e restante | ✅ API + app (editar e excluir) |
+| 8 | Busca manual de alimento | Fallback obrigatório para quando a IA erra ou não há foto | ✅ API + app |
+| 9 | Plano alimentar | 7 dias, trocar refeição, regenerar. Gerado por regras do core (sem IA) | ✅ API + app · ajuste de gramas de item só na API |
+| 10 | Plano de treino | Divisão por nível/frequência/equipamento. Gerado por regras do core; `GET /treino-dia` | ✅ API + app |
+| 11 | Execução de treino | Marcar série, registrar carga e reps, timer de descanso | 🟡 iniciar/registrar/concluir no app · sem timer · histórico só na API |
+| 12 | Progresso | Peso (com média móvel de 7 dias), calorias, aderência | 🟡 só na API (sem tela) |
+| 13 | Perfil e configurações | Editar dados, recalcular metas, excluir conta (LGPD) | ✅ API + app (peso direto; demais dados refazendo o questionário) |
 
 ### Fora do MVP, mas obrigatório antes de publicar
 
 - Disclaimers em toda tela com número estimado *(API já devolve o texto em cada resposta estimada)*
 - Consentimento de dados de saúde (LGPD) no onboarding *(API: obrigatório em `POST /perfil`)*
 - Exclusão de conta com expurgo real *(API: `DELETE /perfil` apaga tudo)*
-- Tratamento de erro e offline no fluxo de foto *(API: 502 tratado + busca manual; offline é do app)*
+- Tratamento de erro e offline no fluxo de foto *(API: 502 tratado + busca manual; app: mensagem por código de erro e saída para "registrar manualmente"; sem fila offline)*
 - Rate limit nas rotas de IA *(API: 10/min + 30/dia por usuário)*
 
 Não são features. São o custo de operar um app que fala sobre saúde.

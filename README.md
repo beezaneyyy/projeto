@@ -22,14 +22,13 @@ Celular (app) ──► API (Node/Express) ──► Banco (PostgreSQL)
 | **IA** (`apps/ia`) | Recebe a foto e diz quais alimentos tem nela | Seu computador, porta **8000** |
 | **Banco** (PostgreSQL) | Guarda usuários, refeições, metas, treinos | Docker, porta **5432** |
 
-> ⚠️ **Leia antes de apresentar:** o **app ainda não está conectado à API**. Ele mostra as telas (cadastro do perfil, diário, câmera, confirmação), mas usa **dados locais simulados**: o resultado da "foto" no app é **sorteado**, não vem da IA.
-> O fluxo **real** (cadastro → foto → IA → diário → resumo) funciona pela API e é mostrado com o comando **`npm run demo`** (seção 9). A seção 10 traz um roteiro que usa as duas coisas sem enganar ninguém.
+O app está **conectado à API de verdade**: cadastro/login, perfil, meta, foto → IA → confirmação → diário, plano alimentar e treino passam todos pela API. O comando **`npm run demo`** (seção 9) mostra o mesmo fluxo pelo terminal e serve de plano B se o celular não conectar.
 
 ---
 
 ## Para apresentar (caminho curto)
 
-Siga as seções **1 a 10** na ordem. Na primeira vez, separe uns **20–30 minutos** (a maior parte é download). Nas próximas vezes, só as seções **5 a 9** (uns 2 minutos).
+Siga as seções **1 a 10** na ordem. Na primeira vez, separe uns **20–30 minutos** (a maior parte é download). Nas próximas vezes: `npm run db:up` e depois **`npm run dev`** (sobe IA + API + app num terminal só, seção 6), uns 2 minutos.
 
 ---
 
@@ -94,7 +93,7 @@ OK: servico de IA instalado. Para subir: npm run dev:ia
 
 ## 4. 🔐 Configuração do ambiente
 
-Você precisa de **dois** arquivos `.env` (o app mobile **não** precisa de nenhum). Um comando cria os dois, com senhas aleatórias:
+Você precisa de **dois** arquivos `.env` (o app mobile **não** precisa de nenhum: ele descobre o endereço da API sozinho, seção 8). Um comando cria os dois, com senhas aleatórias:
 
 ```bash
 npm run setup:env
@@ -135,7 +134,9 @@ Pronto: **não há nenhuma credencial externa para conseguir**. Nada de chave de
 
 **`.env` na raiz** — só existe se a porta 5432 estiver ocupada (seção 5).
 
-> Não há CORS configurado: o app nativo não precisa. Rodar o app **no navegador** (`expo start --web`) contra a API não é suportado.
+**`apps/mobile/.env`** — opcional. Só se quiser forçar o endereço da API: `EXPO_PUBLIC_API_URL=http://192.168.0.15:3333`.
+
+> A API aceita CORS de qualquer origem (`origin: true`), então o app também roda **no navegador** do computador: `npm run web --workspace @nutrisnap/mobile`.
 </details>
 
 ---
@@ -166,6 +167,8 @@ Final esperado: `seed ok: 39 exercicios, 51 alimentos`. (Pode rodar de novo sem 
 ---
 
 ## 6. Subir o serviço de IA
+
+> **Atalho:** `npm run dev` sobe a IA, a API e, quando a API responder `ok`, o app (QR code), tudo **num terminal só**, e mostra o endereço para testar no celular. `Ctrl + C` encerra tudo. As seções 6–8 abaixo fazem o mesmo em três terminais separados, o que ajuda a ver os erros de cada parte.
 
 Abra um **terminal novo** (deixe este aberto o tempo todo) na pasta do projeto:
 
@@ -229,7 +232,13 @@ Aparece um **QR code** no terminal.
 
 ### Sobre `localhost`, `10.0.2.2` e o IP da máquina
 
-Hoje o app **não chama a API** (veja o aviso no topo), então **não há URL de API para configurar no app**. Mesmo assim, vale entender, porque é a causa nº 1 de "não conecta":
+O app descobre a API sozinho, nesta ordem:
+
+1. `EXPO_PUBLIC_API_URL` em `apps/mobile/.env`, se existir;
+2. o **IP do computador que serviu o app** (o mesmo do QR code), porta 3333; no navegador, o host da página;
+3. último recurso: `http://10.0.2.2:3333` (só funciona no emulador Android).
+
+O endereço escolhido aparece no terminal do Expo como `[Nutrix] API: http://...`. Se o app disser "Não foi possível conectar ao servidor", confira essa linha. A tabela abaixo explica por que `localhost` não serve no celular:
 
 | De onde | `localhost` aponta para... | Para chegar no seu computador use |
 |---|---|---|
@@ -246,9 +255,9 @@ Hoje o app **não chama a API** (veja o aviso no topo), então **não há URL de
 
 ---
 
-## 9. Rodar a demonstração do fluxo real
+## 9. Demonstração pelo terminal (plano B)
 
-Com banco, IA e API no ar, em **mais um terminal** na pasta do projeto:
+O mesmo fluxo do app, chamando a API direto. Útil para ensaiar, para mostrar as requisições ou se o celular não conectar. Com banco, IA e API no ar, em **mais um terminal** na pasta do projeto:
 
 ```bash
 npm run demo -- --pausar
@@ -279,28 +288,19 @@ As fotos de exemplo ficam em **`demo/fotos/`** (licenças livres, créditos em `
 
 ## 10. 🎤 Roteiro de apresentação
 
-**Antes de começar:** banco, IA e API no ar (seções 5–7), http://localhost:3333/health mostrando tudo `ok`, app aberto no celular (seção 8), um terminal pronto com `npm run demo -- --pausar`.
+**Antes de começar:** banco, IA e API no ar (seções 5–7 ou `npm run dev`), http://localhost:3333/health mostrando tudo `ok`, app aberto no celular (seção 8), e o celular abrindo `http://SEU-IP:3333/health`. Deixe as fotos de `demo/fotos/` no celular (ou num monitor para fotografar). Plano B: um terminal pronto com `npm run demo -- --pausar` (seção 9), que mostra as mesmas etapas.
 
-### Parte A — O app (interface)
+Tudo abaixo é feito **no app**, com dados reais da API e da IA.
 
-**Etapa 1 — Perfil.** No celular, mostre o cadastro do perfil em passos: dados físicos (peso, altura, data de nascimento), objetivo e ritmo, atividade, treino, preferências. Na tela de resumo, mostre a **meta calórica e os macros**. *Fala:* "o cálculo usa o mesmo código que roda no servidor (pacote `core`): Mifflin-St Jeor para o gasto em repouso, fator de atividade, ajuste pelo objetivo e piso de segurança."
+**Etapa 1 — Cadastro.** Crie uma conta com e-mail e senha. *Fala:* "a senha é guardada só como *hash*; a API devolve um token que fica no armazenamento seguro do celular (Keychain/Keystore)."
 
-**Etapa 2 — Home e diário.** Mostre o anel de calorias e o diário por refeição.
+**Etapa 2 — Perfil.** Preencha os passos: dados físicos (peso, altura, data de nascimento), objetivo e ritmo, atividade, treino, preferências. Na tela de resumo, mostre a **meta calórica e os macros**. *Fala:* "a prévia vem do servidor (`POST /calculo-fisico`): Mifflin-St Jeor para o gasto em repouso, fator de atividade, ajuste pelo objetivo e piso de segurança."
 
-**Etapa 3 — Tela da foto.** Mostre que o app abre **câmera ou galeria** e a tela de **confirmação** (porção P/M/G, ajuste em gramas, remover/adicionar item).
-> ⚠️ **Diga com clareza:** "neste protótipo, o resultado que aparece no app ainda é simulado; a análise real vamos ver agora pela API." **Não apresente o resultado do app como se fosse a IA.**
+**Etapa 3 — LGPD.** O perfil só é salvo com o **consentimento explícito** para dados de saúde marcado.
 
-### Parte B — O fluxo real (terminal)
+**Etapa 4 — Home.** Anel de calorias zerado, meta do dia e o treino de hoje (ou descanso).
 
-Rode `npm run demo -- --pausar` e vá apertando ENTER:
-
-**Etapa 4 — Cadastro.** Conta criada; senha guardada só como *hash*; a API devolve um token.
-
-**Etapa 5 — Meta.** TMB, gasto total e meta diária com macros.
-
-**Etapa 6 — Perfil + LGPD.** O perfil só é salvo com **consentimento explícito** para dados de saúde.
-
-**Etapa 7 — IA.** Para cada foto, explique:
+**Etapa 5 — Foto → IA.** Toque em registrar refeição, escolha **câmera ou galeria** e mande a banana ou a batata frita. Enquanto analisa, explique:
 
 ```text
 A foto vai para a API.
@@ -309,13 +309,15 @@ O modelo (CLIP) compara a foto com os alimentos da nossa tabela.
 O resultado volta com os macros da tabela; a API confere tudo antes de usar.
 ```
 
-Mostre que a **batata frita** vem com aviso de calorias ocultas e que o **teclado é rejeitado**.
+Mostre que a **batata frita** vem com aviso de calorias ocultas. Depois mande o **teclado**: a foto é rejeitada e o app oferece outra foto ou o registro manual.
 
-**Etapa 8 — Confirmação.** A IA estimou a porção; o "usuário" corrige; **o servidor recalcula** as calorias (o app não manda o total).
+**Etapa 6 — Confirmação.** A IA estimou a porção; use os chips **P/M/G** ou digite os gramas, remova ou adicione um item pela busca. Salve. *Fala:* "**o servidor recalcula** as calorias; o app não manda o total."
 
-**Etapa 9 — Diário e resumo.** Refeição salva; consumido × meta × quanto falta.
+**Etapa 7 — Diário e resumo.** Refeição salva no diário; na home, consumido × meta × quanto falta.
 
-**Etapa 10 — Treino.** Plano gerado pelo perfil (3x por semana, iniciante) e o **treino do dia** (ou descanso + próximo treino).
+**Etapa 8 — Plano alimentar.** Gere o cardápio da semana e troque uma refeição.
+
+**Etapa 9 — Treino.** Gere o plano (pelo perfil: frequência, nível, equipamento), inicie o treino de hoje, registre reps e carga de um exercício e conclua.
 
 ### O que falar sobre a arquitetura
 
@@ -325,11 +327,11 @@ Mobile ──► API Node/Express ──► PostgreSQL
                └──► Python/FastAPI ──► CLIP (modelo de visão)
 ```
 
-- **Mobile:** a interface que o usuário usa.
+- **Mobile:** a interface que o usuário usa. Não guarda dados de saúde no aparelho: tudo vem da API (só o token e o rascunho do questionário ficam no celular).
 - **API:** autenticação, regras de negócio, gravação dos dados e a ponte com a IA. É a única que o app acessa.
 - **Python:** **só** analisa a imagem. Fica em rede interna, protegido por um token.
 - **PostgreSQL:** guarda tudo que precisa durar (usuários, refeições, metas, treinos).
-- **Core:** as regras de nutrição e treino, compartilhadas entre API e app (o mesmo cálculo nos dois lados).
+- **Core:** as regras de nutrição e treino e os contratos (Zod), compartilhados entre API e app: o app valida cada resposta com o mesmo schema que a API usa.
 
 ---
 
@@ -392,9 +394,10 @@ Falta o `apps/api/.env` ou alguma variável. Rode `npm run setup:env`. Se ele di
 ### Primeira análise demora
 O primeiro start da IA baixa e carrega o modelo. Depois que ela mostrou `Uvicorn running`, cada foto leva ~1 s.
 
-### Celular não abre o app / não acessa a API
+### Celular não abre o app / "Não foi possível conectar ao servidor"
+- A mensagem mostra o endereço que o app tentou. Confira com a linha `[Nutrix] API:` no terminal do Expo e abra esse endereço + `/health` no navegador do celular.
 - Mesma rede Wi-Fi? Redes de evento/faculdade costumam isolar aparelhos: use o roteador do celular.
-- Está usando `localhost` no celular? Não funciona: use o **IP do computador** (seção 8).
+- Endereço errado (ex.: o computador tem mais de uma placa de rede)? Force o certo em `apps/mobile/.env`: `EXPO_PUBLIC_API_URL=http://SEU-IP:3333` e reinicie o `npm run dev:mobile`.
 - **Firewall** do computador bloqueando as portas **8081** (Expo) e **3333** (API):
   - Windows: aceite o aviso "Permitir acesso" do Node.js, ou libere em *Firewall do Windows → Permitir um aplicativo*.
   - Linux (Fedora): `sudo firewall-cmd --add-port=3333/tcp --add-port=8081/tcp`
@@ -408,28 +411,32 @@ O primeiro start da IA baixa e carrega o modelo. Depois que ela mostrou `Uvicorn
 [ ] PostgreSQL funcionando         → /health mostra "banco":"ok"
 [ ] IA funcionando                 → http://localhost:8000/health responde
 [ ] API funcionando                → http://localhost:3333/health mostra tudo "ok"
-[ ] App abre no celular            → Expo Go mostra as telas
+[ ] App abre no celular            → Expo Go mostra a tela de login
 [ ] Celular enxerga a API          → http://SEU-IP:3333/health abre no navegador do celular
-[ ] Cadastro funcionando           → npm run demo, etapa 2
-[ ] Cálculo de meta funcionando    → npm run demo, etapa 3
-[ ] Upload de foto funcionando     → npm run demo, etapas das fotos
+[ ] Cadastro funcionando           → conta criada pelo app (ou npm run demo, etapa 2)
+[ ] Cálculo de meta funcionando    → resumo do perfil mostra meta e macros
+[ ] Upload de foto funcionando     → foto sai do app e volta com alimentos
 [ ] IA reconhecendo alimento       → banana/batata/macarrão reconhecidos
-[ ] Confirmação funcionando        → "usuário corrigiu para ... g"
-[ ] Diário funcionando             → "Refeição salva no diário"
-[ ] Resumo funcionando             → "Consumido: ... de ... kcal"
+[ ] Confirmação funcionando        → P/M/G e gramas alteram o total
+[ ] Diário funcionando             → refeição aparece na aba Diário
+[ ] Resumo funcionando             → anel da home mostra consumido × meta
+[ ] Plano alimentar e treino       → abas Plano e Treino geram os planos
 ```
 
-**Ainda não implementado** (não marque, não demonstre como pronto):
+**Ainda sem tela no app** (a API já tem as rotas; não demonstre pelo app):
 
 ```text
-[ ] ⚠️ App conectado à API (login/cadastro pelo app, foto do app indo para a IA)
+[ ] Progresso: peso com média móvel, aderência, streak (GET /progresso, POST /progresso/medidas)
+[ ] Histórico de treinos (GET /treinos/historico)
+[ ] Ajuste de gramas de um item do plano alimentar (PUT /plano-alimentar/itens/:itemId)
+[ ] Timer de descanso na execução do treino (o app só mostra os segundos de descanso)
 ```
 
 ---
 
 ## Desligar tudo
 
-- Terminais de IA, API e app: `Ctrl + C` em cada um.
+- Terminais de IA, API e app: `Ctrl + C` em cada um (com `npm run dev`, um `Ctrl + C` só).
 - Banco: `docker compose down` (os dados continuam salvos para a próxima vez).
 
 ---

@@ -116,7 +116,7 @@ O `requestId` também volta no header `x-request-id`.
 
 | Método | Rota | Notas |
 |---|---|---|
-| GET | `/health` | Público. `{"status","banco","ia"}`: 200 se banco e IA estão ok, 503 se algum falhar |
+| GET | `/health` | Público. `{"status","banco","ia"}`: 200 com `status: "ok"` se banco e IA estão ok; 503 com `status: "com_problema"` (e `banco: "erro"` ou `ia: "indisponivel"`) se algum falhar |
 
 ---
 

@@ -44,7 +44,7 @@ Sem I/O e sem framework. Roda igual no Node e no app (Hermes).
 | `schemas/` | Contratos Zod de todas as rotas (entrada **e** saída) |
 | `utils/` | `DomainError`, arredondamento, datas por fuso |
 
-**Por que existe:** o app calcula a meta offline com o mesmo código do servidor, e a validação de um payload usa o mesmo schema nos dois lados.
+**Por que existe:** a validação de um payload usa o mesmo schema nos dois lados (o app valida cada resposta da API com o contrato do core), e o app usa as mesmas funções para mostrar totais enquanto o usuário edita gramas (`scaleNutritionByGrams`, `sumNutrition`). A meta em si é sempre calculada no servidor (`POST /calculo-fisico`).
 
 **Regra:** função que precisa de relógio, rede ou banco recebe isso por parâmetro.
 
@@ -77,6 +77,26 @@ Cada módulo segue **rota → service → repository**:
 - **service**: regra de negócio e orquestração. Não conhece `req`/`res`.
 - **repository**: acesso ao Prisma, sempre filtrando por `userId`.
 
+### `apps/mobile`: app (Expo + React Native)
+
+```
+src/
+  app/                   # telas (Expo Router)
+    (auth)/              # login, cadastro
+    onboarding/          # questionário do perfil (6 passos)
+    (tabs)/              # home, diário, plano, treino, perfil
+    meal/                # capture → analyzing → confirm (+ search)
+  config/api.ts          # descobre a URL da API (ver abaixo)
+  services/api/          # client.ts (fetch + Zod), endpoints.ts (1 função por rota), queries.ts (TanStack Query)
+  services/session/      # token no expo-secure-store (web: sessionStorage)
+  store/                 # zustand: auth, rascunho da refeição, rascunho do onboarding
+```
+
+- **Uma porta de saída:** nenhuma tela chama `fetch`. Tudo passa por `apiRequest`, que põe o `Bearer`, aplica timeout (20 s; 90 s no `/scan-prato`), valida a resposta com o schema do core e transforma erro em `ApiError`/`NetworkError`. Um 401 em rota autenticada encerra a sessão.
+- **Estado:** dados do servidor ficam no cache do TanStack Query, não em stores. Os stores guardam só o que é do aparelho: sessão, a refeição sendo confirmada (some se não salvar) e o rascunho do onboarding (AsyncStorage, para retomar se o app fechar).
+- **Navegação protegida:** sem sessão → `/login`; com sessão e onboarding pendente (`GET /perfil`) → `/onboarding`.
+- **URL da API:** `EXPO_PUBLIC_API_URL` se existir; senão o host do Metro que serviu o bundle (o IP do PC visto pelo celular), porta 3333; no navegador, o host da página; por último `10.0.2.2:3333` (emulador).
+
 ### `apps/ia`: microsserviço de IA (Python + FastAPI)
 
 ```
@@ -106,7 +126,9 @@ app ── multipart (foto, mealType?, userHint?) ──► API
   1. requireAuth: userId vem do token
   2. rate limit por usuário (10/min) + multer (máx. 5 MB, só em memória)
   3. magic bytes: só JPEG/PNG/WebP de verdade
-  4. hash SHA-256: mesma foto já analisada → devolve a análise salva
+  4. hash SHA-256: mesma foto, sem userHint, já analisada pela mesma versão
+     do modelo → devolve a análise salva (só depois da 1ª análise desde que
+     a API subiu, quando a versão do modelo é conhecida)
   5. cota diária (30/dia, contada em ai_usage_logs)
   6. IaService → PythonVisionClient ── multipart + x-internal-token ──► IA /analisar
   7. resposta validada com mealAnalysisModelOutputSchema (Zod do core)
@@ -158,3 +180,4 @@ Os dois são gerados **por regras do core**, na hora (sem fila, sem IA externa):
 - **LGPD:** consentimento explícito para dados de saúde no onboarding (`health_data_consent_at`). Exclusão de conta é `DELETE` real em cascade; `ai_usage_logs` ficam anonimizados.
 - **Erros:** handler global; em produção, 5xx devolve mensagem genérica + `requestId`, e o detalhe vai para o log (com `authorization` mascarado).
 - **Headers:** `helmet`; `x-powered-by` desligado.
+- **CORS:** liberado para qualquer origem (`origin: true`, `credentials: true`), para a versão web do app rodar em desenvolvimento. A autenticação é por header `Authorization`, não por cookie, mas antes de publicar troque por uma lista de origens permitidas.
